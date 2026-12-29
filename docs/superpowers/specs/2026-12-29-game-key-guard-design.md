@@ -100,29 +100,29 @@
 
 系统包含 4 个顶层运行状态：
 
-| 状态 | 含义 | `CGEventTap` | Symbolic HotKeys | 输入法与漂移守护 |
-|------|------|--------------|------------------|------------------|
+| 状态 | 含义 | `CGEventTap` | Symbolic HotKeys & `TISRomanSwitchState` | 输入法与漂移守护 |
+|------|------|--------------|------------------------------------------|------------------|
 | `paused` | 用户手动暂停总开关，或缺少辅助功能权限（带权限未就绪提示） | 停用 | 用户原始状态 | 不干预 |
 | `idle` | 前台不是已识别游戏（或前台为 `GameKeyGuard` 自身设置窗口） | 停用 | 用户原始状态 | 不干预 |
-| `gamingActive` | 前台聚焦在已识别游戏，处于游戏操作态 | 完整拦截与改写 | 暂停已启用规则对应的系统快捷键 | 切至目标英文输入法并开启漂移守护 |
-| `typingInGame` | 游戏内按安全切换键进入打字态 | 仅监听安全切换键，放行其他全部键鼠输入 | 恢复已暂停的系统快捷键（**设计默认决定**） | 关闭漂移守护并切至打字输入法 |
+| `gamingActive` | 前台聚焦在已识别游戏，处于游戏操作态 | 完整拦截与改写 | 暂停已启用规则对应的系统快捷键（及原本为 `1` 的 `TISRomanSwitchState`） | 切至目标英文输入法并开启漂移守护 |
+| `typingInGame` | 游戏内按安全切换键进入打字态 | 仅监听安全切换键，放行其他全部键鼠输入 | 恢复已暂停的系统快捷键与 `TISRomanSwitchState`（**设计默认决定**） | 关闭漂移守护并切至打字输入法 |
 
-**设计默认决定**：进入 `typingInGame` 时暂停键盘快捷键屏蔽并恢复系统快捷键，方便玩家使用拼音选词与 `Cmd+C/V/A` 复制粘贴等编辑操作；同时 `Ctrl+左键` 改写在打字态也一并暂停，避免影响游戏内正常右键/操作习惯（如需在打字态保留部分规则，后续版本可再扩展）。
+**设计默认决定**：进入 `typingInGame` 时暂停键盘快捷键屏蔽并恢复系统快捷键（含原本为 `1` 的 `TISRomanSwitchState`），方便玩家使用拼音选词与 `Cmd+C/V/A` 复制粘贴等编辑操作；同时 `Ctrl+左键` 改写在打字态也一并暂停，避免影响游戏内正常右键/操作习惯（如需在打字态保留部分规则，后续版本可再扩展）。
 
 #### 状态迁移规则
 | 触发事件 | 起始状态 | 目标状态 | 关键动作 |
 |----------|----------|----------|----------|
-| 前台切入已识别游戏 | `idle` | `gamingActive` | 记录 `preGameInputSourceID`、写入恢复快照、暂停冲突 Symbolic HotKeys、切英文并开守护、启用 `CGEventTap`、显示 HUD「游戏态 · 英文」 |
-| 前台切到另一个已识别游戏 | `gamingActive` / `typingInGame` | `gamingActive` | 保持（或重进）`gamingActive`；**不覆盖**最初的 `preGameInputSourceID`；若从 `typingInGame` 切入则切回英文并重新开启防护 |
-| 前台切出到非游戏应用 | `gamingActive` / `typingInGame` | `idle` | 停用 `CGEventTap`、解除漂移守护、恢复 Symbolic HotKeys 并删除快照、恢复 `preGameInputSourceID` |
+| 前台切入已识别游戏 | `idle` | `gamingActive` | 记录 `preGameInputSourceID`、写入恢复快照、暂停冲突 Symbolic HotKeys 与原本为 `1` 的 `TISRomanSwitchState`、切英文并开守护、启用 `CGEventTap`、显示 HUD「游戏态 · 英文」 |
+| 前台切到另一个已识别游戏 | `gamingActive` / `typingInGame` | `gamingActive` | 保持（或重进）`gamingActive`；**不覆盖**最初的 `preGameInputSourceID`；若从 `typingInGame` 切入则重新暂停冲突系统快捷键与 `TISRomanSwitchState`（若原为 `1`）、切回英文并重新开启防护 |
+| 前台切出到非游戏应用 | `gamingActive` / `typingInGame` | `idle` | 停用 `CGEventTap`、解除漂移守护、恢复 Symbolic HotKeys 与 `TISRomanSwitchState` 并删除快照、恢复 `preGameInputSourceID` |
 | 前台切到 `GameKeyGuard` 自身设置窗口 | `gamingActive` / `typingInGame` | `idle` | 同上，避免在设置页录入快捷键或操作窗口时被自己拦截 |
-| 按下安全切换键 | `gamingActive` | `typingInGame` | 解除漂移守护、切至打字态输入法、恢复 Symbolic HotKeys、更新 Tap 模式为仅监听安全键、显示 HUD「打字态 · 拼音」 |
-| 按下安全切换键 | `typingInGame` | `gamingActive` | 记录用户打字态当前输入法作为首选打字输入法、暂停冲突 Symbolic HotKeys、切回英文并开守护、恢复完整 Tap 防护、显示 HUD「游戏态 · 英文」 |
+| 按下安全切换键 | `gamingActive` | `typingInGame` | 解除漂移守护、恢复 Symbolic HotKeys 与 `TISRomanSwitchState`、切至打字态输入法、更新 Tap 模式为仅监听安全键、显示 HUD「打字态 · 拼音」 |
+| 按下安全切换键 | `typingInGame` | `gamingActive` | 记录用户打字态当前输入法作为首选打字输入法、暂停冲突 Symbolic HotKeys 与 `TISRomanSwitchState`（若原为 `1`）、切回英文并开守护、恢复完整 Tap 防护、显示 HUD「游戏态 · 英文」 |
 | **切出游戏后再次切回游戏** | `idle` | `gamingActive` | **总是重新进入 `gamingActive`**（不会停留在上次的 `typingInGame`），确保回到游戏直接可按 `WASD` |
-| 锁屏 / 系统休眠（`NSWorkspace.willSleepNotification` / `screensDidSleepNotification`） | `gamingActive` / `typingInGame` | `idle` | 立即同步恢复 Symbolic HotKeys 与 `preGameInputSourceID` 并停用 Tap；唤醒后若前台仍为游戏则按常规切入逻辑重算 |
-| 用户关闭总开关 / 辅助功能权限被撤销 | 任意 | `paused` | 立即同步恢复 Symbolic HotKeys 与 `preGameInputSourceID`、停用 Tap |
+| 锁屏 / 系统休眠（`NSWorkspace.willSleepNotification` / `screensDidSleepNotification`） | `gamingActive` / `typingInGame` | `idle` | 立即同步恢复 Symbolic HotKeys、`TISRomanSwitchState` 与 `preGameInputSourceID` 并停用 Tap；唤醒后若前台仍为游戏则按常规切入逻辑重算 |
+| 用户关闭总开关 / 辅助功能权限被撤销 | 任意 | `paused` | 立即同步恢复 Symbolic HotKeys、`TISRomanSwitchState` 与 `preGameInputSourceID`、停用 Tap |
 | 用户开启总开关（且具备权限） | `paused` | `idle` 或 `gamingActive` | 立即评估当前前台应用，若为游戏则进入 `gamingActive` |
-| 应用正常退出（`applicationWillTerminate`） | 任意 | 终止 | 同步恢复全部 Symbolic HotKeys 与 `preGameInputSourceID` 并删除快照 |
+| 应用正常退出（`applicationWillTerminate`） | 任意 | 终止 | 同步恢复全部 Symbolic HotKeys、`TISRomanSwitchState` 与 `preGameInputSourceID` 并删除快照 |
 
 ### 5.2 安全切换键（Safe Toggle Key）
 - **默认键（设计默认决定）**：**右 `Command`（`kVK_RightCommand = 54`）单独轻按**。
@@ -140,18 +140,21 @@
 
 ### 5.3 双层快捷键防护引擎
 
-#### 第一层：Symbolic HotKeys 动态管理与崩溃安全恢复
+#### 第一层：Symbolic HotKeys 动态管理、`Caps Lock` 切换源保护与崩溃安全恢复
 - 运行时通过 `dlopen` / `dlsym` 动态解析 `CGSSetSymbolicHotKeyEnabled`、`CGSIsSymbolicHotKeyEnabled`、`CGSGetSymbolicHotKeyValue`。
 - **优雅降级**：若未来 macOS 版本移除相关符号或调用失败，系统自动降级为纯 `CGEventTap` 模式，并在「状态与诊断」页显著标明「降级模式（仅 EventTap）」。
-- **精确记录**：仅关闭调用前 `CGSIsSymbolicHotKeyEnabled(id) == true` 的 ID，记入 `disabledHotKeyIDs: [Int]`；恢复时仅重新启用该集合内的 ID，绝不篡改用户原本就关闭的系统快捷键。
+- **精确记录**：仅关闭调用前 `CGSIsSymbolicHotKeyEnabled(id) == true` 的 ID，记入 `disabledHotKeyIDs: [Int]`；恢复时仅重新启用该集合内的 ID，绝不篡改用户原本就关闭的系统快捷键。同样地，仅当 `TISRomanSwitchState` 在进入游戏态前为 `1` 时才临时置为 `0` 并记录 `savedTISRomanSwitchState = 1`，退出/恢复时还原为 `1`。
 - **崩溃安全快照（Anti-Goal 保障）**：
-  - 在暂停任何 Symbolic HotKey **之前**，原子写入 `~/Library/Application Support/GameKeyGuard/recovery-snapshot.json`（包含 `schemaVersion`、`disabledHotKeyIDs`、`savedInputSourceID`、`updatedAt`）。
+  - 在暂停任何 Symbolic HotKey 或修改 `TISRomanSwitchState` **之前**，原子写入 `~/Library/Application Support/GameKeyGuard/recovery-snapshot.json`（包含 `schemaVersion`、`disabledHotKeyIDs`、`savedTISRomanSwitchState`（`Int?`，仅在进入前为 `1` 时记录）、`savedInputSourceID`、`updatedAt`）。
   - 恢复全部项目完成后删除该快照文件。
-  - 应用每次启动时若检测到残留快照文件，**第一时间**自动按快照恢复对应 Symbolic HotKeys（及在当前输入源仍处于英文游戏态时提示或恢复原输入源）并清理快照。
+  - 启动时若检测到残留快照，自动按快照恢复 `disabledHotKeyIDs`、`savedTISRomanSwitchState`（若为 `1`）以及 `savedInputSourceID`（若该输入源仍可选），然后删除快照并在诊断日志中记录一次异常恢复事件。
 - **信号与生命周期兜底**：监听 `applicationWillTerminate`、`SIGTERM`、`SIGINT` 及系统休眠/锁屏通知，执行同步恢复。
-- **硬崩溃 / `kill -9` 恢复范围（待用户确认）**：待确认是否增加独立伴生看门狗 helper 进程实现 `kill -9` 后立即自动恢复，还是仅保留「下次启动自动从快照恢复 + 手动恢复按钮」（并据此收紧第 2.3 节反目标表述）。
+- **伴生看门狗进程（`gamekeyguard-watchdog`，用户已确认）**：随 `GameKeyGuard.app/Contents/MacOS/` 打包一个极轻量独立的伴生可执行文件（无需 LaunchAgent、无需额外权限）。主进程启动后拉起看门狗并通过匿名管道（Pipe）保持写端打开，看门狗阻塞等待读端 EOF（零轮询 CPU 占用）。
+  - **正常退出时**：主进程先完成所有系统快捷键、`TISRomanSwitchState` 与输入法恢复并删除 `recovery-snapshot.json`，再退出关闭管道；看门狗收到 EOF 后发现无快照即直接退出。
+  - **主进程崩溃或被 `kill -9` 强杀时**：内核立即关闭管道写端，看门狗瞬间收到 EOF，读取残留的 `recovery-snapshot.json`，立刻恢复全部 `disabledHotKeyIDs`、恢复 `TISRomanSwitchState`（若曾修改）并切回 `savedInputSourceID`，随后删除快照并退出。
+  - **双保险**：下次启动主进程时仍保留启动快照自检，防止主进程与看门狗同时被强杀。
 - **手动恢复语义（设计默认决定）**：
-  - 菜单栏主安全阀命名为 **「恢复本次暂停的系统快捷键」**：严格只恢复 `disabledHotKeyIDs`（来自内存或 `recovery-snapshot.json`）及 `preGameInputSourceID`，然后转入 `idle` / `paused`，绝不篡改用户原本就在系统设置中关闭的快捷键。
+  - 菜单栏主安全阀命名为 **「恢复本次暂停的系统快捷键」**：严格只恢复 `disabledHotKeyIDs`（来自内存或 `recovery-snapshot.json`）、`savedTISRomanSwitchState`（若为 `1`）及 `preGameInputSourceID`，然后转入 `idle` / `paused`，绝不篡改用户原本就在系统设置中关闭的快捷键。
   - 「状态与诊断」Tab 额外提供带二次确认弹窗的灾备按钮 **「强制重新开启常见系统快捷键…」**：仅在快照丢失/损坏且用户确认快捷键异常卡住时使用，提示会强行启用预设 ID（`32/33/34/36/60/61/64/65/79/81/118~127`）。
 
 #### 第二层：`CGEventTap` 事件改写与拦截
@@ -165,7 +168,7 @@
 | 预设项 | 实现机制 | 默认状态 | 说明 |
 |--------|----------|----------|------|
 | `Ctrl + 左键` 不触发右键 | `CGEventTap` `stripControlOnLeftClick` | **开** | 解决 Minecraft 疾跑左键变右键 |
-| 系统输入法切换防护 | 暂停 Symbolic HotKey `60`、`61` + 输入法漂移回弹守护（仅当「自动切英文」开关同时开启时触发回弹；降级模式下改用 `stripModifiers` 放行空格）；**`Caps Lock` 具体拦截策略待用户确认** | **开** | 解决 `Ctrl+空格` 疾跑跳跃切输入法与误触切源 |
+| 系统输入法切换防护 | 暂停 Symbolic HotKey `60`、`61`；**`Caps Lock` 策略（用户已确认）**：保留 `Caps Lock` 本身的大小写切换与游戏键位功能，**不在 `CGEventTap` 中吞掉 `Caps Lock`**；若当前系统开启了「使用中/英键切换输入法」（`kCFPreferencesGlobalDomain` 中 `TISRomanSwitchState == 1`），进入 `gamingActive` 时记入恢复快照并临时置为 `0`（通过 `CFPreferencesSetValue` + `CFPreferencesSynchronize` + 随后切英文输入源触发刷新，不重启 `TextInputMenuAgent`），离开 `gamingActive` 或崩溃恢复时还原为 `1`；若原本即为 `0` 则不触碰该偏好项；同时配合输入法漂移回弹守护兜底（仅当「自动切英文」开关同时开启时触发回弹；降级模式下对 `Ctrl+空格` 改用 `stripModifiers` 放行空格） | **开** | 解决 `Ctrl+空格` 疾跑跳跃切输入法与误触切源，同时保留 `Caps Lock` 按键可用 |
 | 桌面切换与 Mission Control | 暂停 Symbolic HotKey `32/33/34/36/79/81` 及 `118~127` | **开** | 防止 `Ctrl+方向键`、`Ctrl+1~9` 切桌面/呼出调度中心 |
 | Spotlight 搜索 | 暂停 Symbolic HotKey `64`、`65` | **开** | 防止误触 `Cmd+空格` / `Cmd+Opt+空格` 弹出搜索框 |
 | 误触窗口操作 | `CGEventTap` `swallow`：`Cmd+Q`（退出）、`Cmd+H`（隐藏）、`Cmd+W`（关闭）、`Cmd+M`（最小化），每项独立开关 | **开** | 防止误按直接退出/隐藏/关闭游戏窗口 |
@@ -285,7 +288,11 @@
 
 ## 6. 留给实现者决定的事项（What's Left to the Builder）
 
-1. **项目结构与构建脚本**：SwiftPM `Package.swift` 的 Target 划分（建议拆分为纯逻辑核心库 `GameKeyGuardCore` 与 macOS App/系统集成层）、源码目录组织，以及 `scripts/bundle-app.sh` 打包 `.app`、生成 `Info.plist` 与签名的实现细节。
+1. **项目结构与构建脚本**：SwiftPM `Package.swift` 划分为 3 个 Target：
+   - `GameKeyGuardCore`（纯逻辑核心库）
+   - `GameKeyGuard`（主菜单栏 App 可执行目标）
+   - `gamekeyguard-watchdog`（伴生恢复看门狗可执行目标，打包至 `GameKeyGuard.app/Contents/MacOS/gamekeyguard-watchdog`）
+   以及 `scripts/bundle-app.sh` 统一打包 `.app`、生成 `Info.plist` 与签名的实现细节。
 2. **内部线程与并发模型**：推荐单独创建高优先级后台线程与 `CFRunLoop` 运行 `CGEventTap`，通过原子/加锁的不可变快照结构体向回调提供当前规则与模式（保证 O(1) 无阻塞），主线程负责 UI、`NSWorkspace`、Carbon TIS 与 Symbolic HotKeys 状态管理。
 3. **测试策略**：对纯逻辑模块（状态机迁移、单修饰键轻按判定、EventTap 决策引擎、游戏进程启发式匹配与黑白名单优先级、快捷键冲突校验、快照序列化与恢复逻辑）建立协议抽象并编写单元测试（XCTest 或 Swift Testing）。
 4. **视觉与交互微调**：具体的 SF Symbols 选型、配色细节、HUD 动画曲线及设置页 SwiftUI 表单布局。
