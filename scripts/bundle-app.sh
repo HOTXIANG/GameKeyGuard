@@ -17,6 +17,7 @@ INFO_PLIST="${CONTENTS_DIR}/Info.plist"
 echo "==> Building release binaries..."
 swift build -c release --product GameKeyGuard && swift build -c release --product gamekeyguard-watchdog
 
+SDK_VERSION="$(xcrun --show-sdk-version)"
 BIN_DIR="$(swift build -c release --show-bin-path)"
 MAIN_BIN="${BIN_DIR}/GameKeyGuard"
 WATCHDOG_BIN="${BIN_DIR}/gamekeyguard-watchdog"
@@ -39,6 +40,13 @@ cp "${MAIN_BIN}" "${MACOS_DIR}/GameKeyGuard"
 cp "${WATCHDOG_BIN}" "${MACOS_DIR}/gamekeyguard-watchdog"
 chmod +x "${MACOS_DIR}/GameKeyGuard" "${MACOS_DIR}/gamekeyguard-watchdog"
 
+echo "==> Stamping LC_BUILD_VERSION sdk=${SDK_VERSION} (minos=14.0) for native Liquid Glass rendering..."
+xcrun vtool -set-build-version macos 14.0 "${SDK_VERSION}" -replace -output "${MACOS_DIR}/GameKeyGuard" "${MACOS_DIR}/GameKeyGuard"
+xcrun vtool -set-build-version macos 14.0 "${SDK_VERSION}" -replace -output "${MACOS_DIR}/gamekeyguard-watchdog" "${MACOS_DIR}/gamekeyguard-watchdog"
+
+echo "==> Generating AppIcon.icns..."
+swift "${REPO_ROOT}/scripts/generate-icon.swift" "${RESOURCES_DIR}/AppIcon.icns"
+
 cat > "${INFO_PLIST}" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -50,12 +58,16 @@ cat > "${INFO_PLIST}" <<PLIST
 	<string>${APP_NAME}</string>
 	<key>CFBundleExecutable</key>
 	<string>GameKeyGuard</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>0.1.0</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>DTSDKName</key>
+	<string>macosx${SDK_VERSION}</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>LSUIElement</key>
@@ -99,6 +111,7 @@ else
 fi
 
 echo "==> Verifying bundle..."
+xcrun vtool -show-build "${MACOS_DIR}/GameKeyGuard" | grep -E "platform|minos|sdk"
 plutil -lint "${INFO_PLIST}"
 codesign --verify --deep --strict "${APP_BUNDLE}"
 echo "==> Done: ${APP_BUNDLE}"

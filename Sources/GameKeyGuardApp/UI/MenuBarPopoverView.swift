@@ -7,27 +7,23 @@ struct MenuBarPopoverView: View {
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            headerSection
+        LiquidGlassGroup(spacing: 10) {
+            VStack(alignment: .leading, spacing: 10) {
+                headerCard
 
-            if !controller.isAccessibilityTrusted {
-                accessibilityWarningBanner
+                if !controller.isAccessibilityTrusted {
+                    accessibilityWarningCard
+                }
+
+                foregroundAppCard
+
+                activeProtectionCard
+
+                footerCard
             }
-
-            Divider()
-
-            foregroundAppSection
-
-            Divider()
-
-            activeProtectionSection
-
-            Divider()
-
-            footerActions
+            .padding(12)
+            .frame(width: 320)
         }
-        .padding(14)
-        .frame(width: 308)
         .onAppear {
             controller.refreshAccessibilityTrust(prompt: false)
             controller.refreshInputSources()
@@ -36,76 +32,111 @@ struct MenuBarPopoverView: View {
 
     // MARK: - Header
 
-    private var headerSection: some View {
-        HStack(spacing: 8) {
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(statusColor)
-                    .frame(width: 8, height: 8)
-                Text(statusTitle)
-                    .font(.system(size: 13, weight: .semibold))
+    private var headerCard: some View {
+        HStack(spacing: 10) {
+            ShieldKeyboardBadgeView(
+                state: controller.appState,
+                accentColor: statusColor,
+                size: 36
+            )
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(statusColor)
+                        .frame(width: 7, height: 7)
+                    Text(statusTitle)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                }
+
+                Text(statusSubtitle)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(statusColor.opacity(0.14))
-            )
 
             Spacer(minLength: 8)
 
-            Button(controller.config.masterEnabled ? "暂停防护" : "开启防护") {
-                controller.toggleMaster()
-            }
+            Toggle(
+                "",
+                isOn: Binding(
+                    get: { controller.config.masterEnabled },
+                    set: { controller.setMasterEnabled($0) }
+                )
+            )
+            .toggleStyle(.switch)
+            .labelsHidden()
             .controlSize(.small)
+            .help(controller.config.masterEnabled ? "暂停防护" : "开启防护")
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .liquidGlassSurface(cornerRadius: 16)
     }
 
-    private var accessibilityWarningBanner: some View {
+    private var accessibilityWarningCard: some View {
         HStack(spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 14))
                 .foregroundStyle(.orange)
-            Text("缺少辅助功能权限")
-                .font(.caption)
-                .foregroundStyle(.primary)
-            Spacer()
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text("缺少辅助功能权限")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.primary)
+                Text("授权后方可拦截冲突快捷键")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer(minLength: 6)
+
             Button("去授权") {
                 controller.refreshAccessibilityTrust(prompt: true)
                 controller.openAccessibilitySettings()
             }
-            .controlSize(.mini)
+            .controlSize(.small)
+            .buttonBorderShape(.capsule)
+            .tint(.orange)
+            .liquidGlassButton(prominent: true)
         }
-        .padding(8)
-        .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color.orange.opacity(0.12))
-        )
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .liquidGlassCard(cornerRadius: 14, tint: .orange.opacity(0.22))
     }
 
     // MARK: - Foreground App
 
-    private var foregroundAppSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
+    private var foregroundAppCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
             if let app = controller.lastExternalApp {
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text("当前前台：")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text(appDisplayLabel(for: app))
-                        .font(.system(size: 12, weight: .medium))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                }
+                HStack(spacing: 10) {
+                    appIconView(for: app)
+                        .frame(width: 32, height: 32)
 
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text("命中来源：")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text(matchReasonText(controller.lastExternalClassification))
-                        .font(.caption)
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(appDisplayLabel(for: app))
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+
+                        let isMatchedGame = controller.lastExternalClassification?.isGame == true
+                        Text(matchReasonText(controller.lastExternalClassification))
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(isMatchedGame ? Color.green : Color.secondary)
+                            .lineLimit(1)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill((isMatchedGame ? Color.green : Color.secondary).opacity(0.14))
+                            )
+                    }
+
+                    Spacer(minLength: 0)
                 }
 
                 let isMatchedGame = controller.lastExternalClassification?.isGame == true
@@ -118,46 +149,60 @@ struct MenuBarPopoverView: View {
                 } label: {
                     Label(
                         isMatchedGame ? "从游戏模式中排除" : "加入游戏模式",
-                        systemImage: isMatchedGame ? "minus.circle" : "plus.circle"
+                        systemImage: isMatchedGame ? "minus.circle.fill" : "plus.circle.fill"
                     )
+                    .font(.system(size: 12.5, weight: .medium))
                     .frame(maxWidth: .infinity)
+                    .padding(.vertical, 1)
                 }
-                .controlSize(.small)
-                .padding(.top, 2)
+                .controlSize(.regular)
+                .buttonBorderShape(.capsule)
+                .tint(isMatchedGame ? .orange : .accentColor)
+                .liquidGlassButton(prominent: !isMatchedGame)
             } else {
-                Text("当前前台：暂无外部应用记录")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 10) {
+                    Image(systemName: "app.dashed")
+                        .font(.system(size: 20))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 32, height: 32)
+                    Text("暂无外部应用记录")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                }
             }
         }
+        .padding(12)
+        .liquidGlassSurface(cornerRadius: 16)
     }
 
     // MARK: - Active Protection Summary
 
-    private var activeProtectionSection: some View {
-        VStack(alignment: .leading, spacing: 5) {
+    private var activeProtectionCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
             Text("生效中的防护")
-                .font(.caption.weight(.semibold))
+                .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.secondary)
 
-            ForEach(summaryLines, id: \.self) { line in
-                HStack(alignment: .top, spacing: 6) {
-                    Text("·")
-                        .foregroundStyle(.secondary)
-                    Text(line)
-                        .font(.caption)
-                        .foregroundStyle(.primary)
-                        .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 7) {
+                ForEach(Array(summaryItems.enumerated()), id: \.offset) { _, item in
+                    ProtectionStatusRow(
+                        icon: item.icon,
+                        tint: item.tint,
+                        text: item.text
+                    )
                 }
             }
         }
+        .padding(12)
+        .liquidGlassSurface(cornerRadius: 16)
     }
 
     // MARK: - Footer
 
-    private var footerActions: some View {
+    private var footerCard: some View {
         VStack(alignment: .leading, spacing: 2) {
-            MenuRowButton(title: "偏好设置…", shortcut: "⌘,") {
+            MenuRowButton(icon: "gearshape", title: "偏好设置…", shortcut: "⌘,") {
                 openSettings()
                 DispatchQueue.main.async {
                     NSApp.activate(ignoringOtherApps: true)
@@ -165,18 +210,58 @@ struct MenuBarPopoverView: View {
             }
             .keyboardShortcut(",", modifiers: .command)
 
-            MenuRowButton(title: "恢复本次暂停的系统快捷键", shortcut: nil) {
+            MenuRowButton(icon: "arrow.counterclockwise", title: "恢复本次暂停的系统快捷键", shortcut: nil) {
                 controller.restoreTrackedNow()
             }
 
-            Divider()
-                .padding(.vertical, 4)
+            Rectangle()
+                .fill(Color.primary.opacity(0.08))
+                .frame(height: 0.5)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
 
-            MenuRowButton(title: "退出 GameKeyGuard", shortcut: "⌘Q") {
+            MenuRowButton(icon: "power", title: "退出 GameKeyGuard", shortcut: "⌘Q") {
                 controller.quitApp()
             }
             .keyboardShortcut("q", modifiers: .command)
         }
+        .padding(4)
+        .liquidGlassSurface(cornerRadius: 14)
+    }
+
+    // MARK: - App Icon Lookup
+
+    @ViewBuilder
+    private func appIconView(for app: ProcessDescriptor) -> some View {
+        if let icon = appIcon(for: app) {
+            Image(nsImage: icon)
+                .resizable()
+                .interpolation(.high)
+                .scaledToFit()
+                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        } else {
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(Color.primary.opacity(0.08))
+                .overlay {
+                    Image(systemName: "app.dashed")
+                        .font(.system(size: 16))
+                        .foregroundStyle(.secondary)
+                }
+        }
+    }
+
+    private func appIcon(for app: ProcessDescriptor) -> NSImage? {
+        if let running = NSRunningApplication(processIdentifier: app.pid),
+           let icon = running.icon {
+            return icon
+        }
+        if let bundlePath = app.bundlePath, !bundlePath.isEmpty {
+            return NSWorkspace.shared.icon(forFile: bundlePath)
+        }
+        if let executablePath = app.executablePath, !executablePath.isEmpty {
+            return NSWorkspace.shared.icon(forFile: executablePath)
+        }
+        return nil
     }
 
     // MARK: - Formatting Helpers
@@ -211,47 +296,131 @@ struct MenuBarPopoverView: View {
         }
     }
 
-    private var summaryLines: [String] {
+    private var statusSubtitle: String {
+        let toggleDisplay = ShortcutKeyFormatter.displayString(for: controller.config.safeToggleKey)
+        switch controller.appState {
+        case .gamingActive:
+            return "按 \(toggleDisplay) 切换打字态"
+        case .typingInGame:
+            return "按 \(toggleDisplay) 返回游戏态"
+        case .idle:
+            return "聚焦游戏后自动开启防护"
+        case .paused:
+            return controller.isAccessibilityTrusted ? "打开右侧开关恢复防护" : "需要辅助功能权限"
+        }
+    }
+
+    private struct SummaryItem {
+        let icon: String
+        let tint: Color
+        let text: String
+    }
+
+    private var summaryItems: [SummaryItem] {
         let toggleDisplay = ShortcutKeyFormatter.displayString(for: controller.config.safeToggleKey)
 
         switch controller.appState {
         case .gamingActive:
-            var lines: [String] = []
+            var items: [SummaryItem] = []
             if controller.config.autoSwitchInputSource {
-                lines.append("已切换英文 (\(controller.activeEnglishDisplayName))")
+                items.append(
+                    SummaryItem(
+                        icon: "globe",
+                        tint: .blue,
+                        text: "已切换英文 (\(controller.activeEnglishDisplayName))"
+                    )
+                )
             }
             if controller.isSymbolicHotKeysDegraded {
-                lines.append("降级模式：仅 EventTap 防护")
+                items.append(
+                    SummaryItem(
+                        icon: "exclamationmark.shield",
+                        tint: .orange,
+                        text: "降级模式：仅 EventTap 防护"
+                    )
+                )
             } else if !controller.disabledHotKeyIDs.isEmpty {
-                lines.append("已暂停 \(controller.disabledHotKeyIDs.count) 项系统快捷键")
+                items.append(
+                    SummaryItem(
+                        icon: "command.square",
+                        tint: .green,
+                        text: "已暂停 \(controller.disabledHotKeyIDs.count) 项系统快捷键"
+                    )
+                )
             }
             if controller.isTISRomanSwitchSuspendedByApp {
-                lines.append("已临时关闭系统「中/英」键切换输入法")
+                items.append(
+                    SummaryItem(
+                        icon: "capslock",
+                        tint: .indigo,
+                        text: "已临时关闭系统「中/英」键切换输入法"
+                    )
+                )
             }
             let eventTapSummary = activeEventTapSummary
             if !eventTapSummary.isEmpty {
-                lines.append("已保护 \(eventTapSummary)")
+                items.append(
+                    SummaryItem(
+                        icon: "cursorarrow.click.2",
+                        tint: .teal,
+                        text: "已保护 \(eventTapSummary)"
+                    )
+                )
             }
-            lines.append("按 \(toggleDisplay) 切换打字态")
-            return lines
+            items.append(
+                SummaryItem(
+                    icon: "keyboard",
+                    tint: .secondary,
+                    text: "按 \(toggleDisplay) 切换打字态"
+                )
+            )
+            return items
 
         case .typingInGame:
             return [
-                "已暂时恢复系统快捷键与常规键鼠输入",
-                "按 \(toggleDisplay) 返回游戏态",
+                SummaryItem(
+                    icon: "keyboard.badge.ellipsis",
+                    tint: .orange,
+                    text: "已暂时恢复系统快捷键与常规键鼠输入"
+                ),
+                SummaryItem(
+                    icon: "shield.lefthalf.filled",
+                    tint: .green,
+                    text: "按 \(toggleDisplay) 返回游戏态"
+                ),
             ]
 
         case .idle:
             return [
-                "当前非游戏窗口，未拦截任何快捷键",
-                "进入游戏后按 \(toggleDisplay) 切换打字态",
+                SummaryItem(
+                    icon: "shield.lefthalf.filled",
+                    tint: .secondary,
+                    text: "当前非游戏窗口，未拦截任何快捷键"
+                ),
+                SummaryItem(
+                    icon: "keyboard",
+                    tint: .secondary,
+                    text: "进入游戏后按 \(toggleDisplay) 切换打字态"
+                ),
             ]
 
         case .paused:
             if !controller.isAccessibilityTrusted {
-                return ["请授予辅助功能权限以启用游戏快捷键防护"]
+                return [
+                    SummaryItem(
+                        icon: "hand.raised.fill",
+                        tint: .red,
+                        text: "请授予辅助功能权限以启用游戏快捷键防护"
+                    ),
+                ]
             }
-            return ["防护总开关已关闭，系统保持原始状态"]
+            return [
+                SummaryItem(
+                    icon: "pause.circle",
+                    tint: .secondary,
+                    text: "防护总开关已关闭，系统保持原始状态"
+                ),
+            ]
         }
     }
 
@@ -316,7 +485,28 @@ enum MatchReasonFormatter {
     }
 }
 
+private struct ProtectionStatusRow: View {
+    let icon: String
+    let tint: Color
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 8) {
+            Image(systemName: icon)
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(tint)
+                .frame(width: 16, height: 16)
+
+            Text(text)
+                .font(.system(size: 11.5))
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
 private struct MenuRowButton: View {
+    let icon: String
     let title: String
     let shortcut: String?
     let action: () -> Void
@@ -325,26 +515,34 @@ private struct MenuRowButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack {
+            HStack(spacing: 8) {
+                Image(systemName: icon)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(isHovered ? .primary : .secondary)
+                    .frame(width: 16)
+
                 Text(title)
-                    .font(.system(size: 13))
+                    .font(.system(size: 12.5))
                     .foregroundStyle(.primary)
+
                 Spacer()
+
                 if let shortcut {
                     Text(shortcut)
-                        .font(.system(size: 12))
+                        .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(.secondary)
                 }
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
             .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(isHovered ? Color.accentColor.opacity(0.14) : Color.clear)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(isHovered ? Color.primary.opacity(0.10) : Color.clear)
             )
-            .contentShape(Rectangle())
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(.plain)
+        .animation(.easeOut(duration: 0.12), value: isHovered)
         .onHover { hovering in
             isHovered = hovering
         }

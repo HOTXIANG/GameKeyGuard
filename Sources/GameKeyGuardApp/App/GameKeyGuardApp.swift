@@ -18,24 +18,13 @@ struct GameKeyGuardApp: App {
         MenuBarExtra {
             MenuBarPopoverView(controller: controller)
         } label: {
-            Image(systemName: menuBarIconName)
+            Image(nsImage: MenuBarIconRenderer.menuBarImage(for: controller.appState))
                 .accessibilityLabel("GameKeyGuard")
         }
         .menuBarExtraStyle(.window)
 
         Settings {
             SettingsView(controller: controller)
-        }
-    }
-
-    private var menuBarIconName: String {
-        switch controller.appState {
-        case .gamingActive:
-            return "shield.fill"
-        case .typingInGame:
-            return "keyboard"
-        case .idle, .paused:
-            return "shield"
         }
     }
 }

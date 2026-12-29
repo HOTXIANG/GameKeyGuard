@@ -165,15 +165,8 @@ struct SafeToggleKeyRecorderView: View {
                     .font(.system(.body, design: isRecording ? .default : .monospaced))
                     .foregroundStyle(isRecording ? Color.accentColor : Color.primary)
                     .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(isRecording ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.12))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .strokeBorder(isRecording ? Color.accentColor : Color.secondary.opacity(0.25), lineWidth: 1)
-                    )
+                    .padding(.vertical, 5)
+                    .liquidGlassKeycap(highlighted: isRecording)
 
                 Button(isRecording ? "取消" : "录制") {
                     if isRecording {
@@ -182,6 +175,8 @@ struct SafeToggleKeyRecorderView: View {
                         startRecording()
                     }
                 }
+                .buttonBorderShape(.capsule)
+                .liquidGlassButton(prominent: isRecording)
             }
 
             if let warningText {
@@ -388,14 +383,7 @@ struct KeyComboRecorderView: View {
                     .frame(minWidth: 160, alignment: .leading)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
-                    .background(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(isRecording ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.12))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .strokeBorder(isRecording ? Color.accentColor : Color.secondary.opacity(0.25), lineWidth: 1)
-                    )
+                    .liquidGlassKeycap(highlighted: isRecording)
 
                 Button(isRecording ? "取消" : "录制") {
                     if isRecording {
@@ -404,6 +392,8 @@ struct KeyComboRecorderView: View {
                         startRecording()
                     }
                 }
+                .buttonBorderShape(.capsule)
+                .liquidGlassButton(prominent: isRecording)
             }
 
             if let conflictWarning {

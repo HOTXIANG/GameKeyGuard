@@ -182,8 +182,66 @@ private struct GeneralSettingsTab: View {
         controller.availableInputSources.filter { !$0.isASCIICapable && $0.isSelectCapable }
     }
 
+    private var statusAccentColor: Color {
+        switch controller.appState {
+        case .gamingActive:
+            return .green
+        case .typingInGame:
+            return .orange
+        case .idle:
+            return .accentColor
+        case .paused:
+            return controller.isAccessibilityTrusted ? .secondary : .red
+        }
+    }
+
+    private var statusPillTitle: String {
+        switch controller.appState {
+        case .gamingActive:
+            return "游戏态"
+        case .typingInGame:
+            return "打字态"
+        case .idle:
+            return "待机"
+        case .paused:
+            return controller.isAccessibilityTrusted ? "已暂停" : "待授权"
+        }
+    }
+
     var body: some View {
         Form {
+            Section {
+                HStack(spacing: 12) {
+                    ShieldKeyboardBadgeView(
+                        state: controller.appState,
+                        accentColor: statusAccentColor,
+                        size: 42
+                    )
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("GameKeyGuard")
+                            .font(.system(size: 16, weight: .semibold))
+                        Text("macOS 游戏快捷键与输入法双层防护")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Spacer()
+
+                    HStack(spacing: 5) {
+                        Circle()
+                            .fill(statusAccentColor)
+                            .frame(width: 7, height: 7)
+                        Text(statusPillTitle)
+                            .font(.system(size: 11.5, weight: .semibold))
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .liquidGlassCapsule(tint: statusAccentColor.opacity(0.18))
+                }
+                .padding(.vertical, 4)
+            }
+
             Section("运行与启动") {
                 Toggle(
                     "启用 GameKeyGuard 总防护",
@@ -233,16 +291,22 @@ private struct GeneralSettingsTab: View {
                     Button("刷新状态") {
                         controller.refreshAccessibilityTrust(prompt: false)
                     }
+                    .buttonBorderShape(.capsule)
+                    .liquidGlassButton()
 
                     if !controller.isAccessibilityTrusted {
                         Button("请求授权…") {
                             controller.refreshAccessibilityTrust(prompt: true)
                         }
+                        .buttonBorderShape(.capsule)
+                        .liquidGlassButton(prominent: true)
                     }
 
                     Button("打开系统设置…") {
                         controller.openAccessibilitySettings()
                     }
+                    .buttonBorderShape(.capsule)
+                    .liquidGlassButton()
                 }
 
                 Text("仅使用辅助功能权限（不申请屏幕录制）。若使用本地 ad-hoc 签名重新构建，需在系统设置中重新勾选 GameKeyGuard。")
@@ -461,17 +525,16 @@ private struct ShortcutProtectionSettingsTab: View {
 
                             Text(ShortcutKeyFormatter.displayString(keyCode: rule.keyCode, modifiers: rule.modifiers))
                                 .font(.system(.caption, design: .monospaced))
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                        .fill(Color.secondary.opacity(0.14))
-                                )
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 4)
+                                .liquidGlassKeycap()
 
                             Button("编辑") {
                                 editingRule = rule
                             }
                             .controlSize(.small)
+                            .buttonBorderShape(.capsule)
+                            .liquidGlassButton()
 
                             Button(role: .destructive) {
                                 controller.deleteCustomRule(id: rule.id)
@@ -492,6 +555,8 @@ private struct ShortcutProtectionSettingsTab: View {
                         Label("添加自定义快捷键…", systemImage: "plus")
                     }
                     .controlSize(.small)
+                    .buttonBorderShape(.capsule)
+                    .liquidGlassButton(prominent: true)
                 }
             }
         }
@@ -634,6 +699,8 @@ private struct CustomShortcutEditorSheet: View {
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
+                .buttonBorderShape(.capsule)
+                .liquidGlassButton(prominent: true)
                 .disabled(!canSave)
             }
         }
@@ -691,10 +758,14 @@ private struct GameDetectionSettingsTab: View {
                                 controller.addLastExternalAppToAllowlist()
                             }
                             .controlSize(.small)
+                            .buttonBorderShape(.capsule)
+                            .liquidGlassButton(prominent: true)
                             Button("加入排除名单") {
                                 controller.addLastExternalAppToDenylist()
                             }
                             .controlSize(.small)
+                            .buttonBorderShape(.capsule)
+                            .liquidGlassButton()
                         }
 
                         Text("生成规则预览：\(matcherSummary(suggested.matcher))")
@@ -858,10 +929,14 @@ private struct StatusDiagnosticsSettingsTab: View {
                     Button("恢复本次暂停的系统快捷键") {
                         controller.restoreTrackedNow()
                     }
+                    .buttonBorderShape(.capsule)
+                    .liquidGlassButton()
 
                     Button("强制重新开启常见系统快捷键…", role: .destructive) {
                         showingForceRestoreAlert = true
                     }
+                    .buttonBorderShape(.capsule)
+                    .liquidGlassButton()
                 }
 
                 Text("「恢复本次暂停的系统快捷键」仅还原 GameKeyGuard 实际修改过的项；灾备按钮仅在快照丢失且确认系统快捷键异常卡住时使用。")

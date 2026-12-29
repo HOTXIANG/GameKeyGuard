@@ -22,11 +22,11 @@ final class HUDPanelController {
         let hostingView = NSHostingView(rootView: HUDContentView(message: message))
         let fittingSize = hostingView.fittingSize
         let size = NSSize(
-            width: max(200, ceil(fittingSize.width)),
-            height: max(48, ceil(fittingSize.height))
+            width: max(204, ceil(fittingSize.width)),
+            height: max(50, ceil(fittingSize.height))
         )
         hostingView.frame = NSRect(origin: .zero, size: size)
-        panel.contentView = hostingView
+        panel.contentView = makeGlassContainer(wrapping: hostingView, size: size, isTypingMode: message.isTypingMode)
 
         positionTopCenter(panel: panel, size: size)
 
@@ -59,6 +59,34 @@ final class HUDPanelController {
         panel?.alphaValue = 0
     }
 
+    private func makeGlassContainer(
+        wrapping hostingView: NSView,
+        size: NSSize,
+        isTypingMode: Bool
+    ) -> NSView {
+        if #available(macOS 26.0, *) {
+            let glassView = NSGlassEffectView(frame: NSRect(origin: .zero, size: size))
+            glassView.style = .regular
+            glassView.cornerRadius = size.height / 2
+            glassView.tintColor = (isTypingMode ? NSColor.systemOrange : NSColor.systemGreen)
+                .withAlphaComponent(0.16)
+            glassView.contentView = hostingView
+            return glassView
+        } else {
+            let effectView = NSVisualEffectView(frame: NSRect(origin: .zero, size: size))
+            effectView.material = .hudWindow
+            effectView.blendingMode = .behindWindow
+            effectView.state = .active
+            effectView.wantsLayer = true
+            effectView.layer?.cornerRadius = size.height / 2
+            effectView.layer?.masksToBounds = true
+            hostingView.frame = effectView.bounds
+            hostingView.autoresizingMask = [.width, .height]
+            effectView.addSubview(hostingView)
+            return effectView
+        }
+    }
+
     private func fadeOut(generation: UInt64) {
         guard generation == displayGeneration, let panel else {
             return
@@ -84,7 +112,7 @@ final class HUDPanelController {
         }
 
         let created = NonActivatingHUDPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 220, height: 52),
+            contentRect: NSRect(x: 0, y: 0, width: 224, height: 52),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -92,7 +120,7 @@ final class HUDPanelController {
         created.isOpaque = false
         created.backgroundColor = .clear
         created.ignoresMouseEvents = true
-        created.hasShadow = false
+        created.hasShadow = true
         created.level = .statusBar
         created.collectionBehavior = [
             .canJoinAllSpaces,
@@ -143,35 +171,33 @@ private final class NonActivatingHUDPanel: NSPanel {
 private struct HUDContentView: View {
     let message: HUDMessage
 
+    private var accentColor: Color {
+        message.isTypingMode ? .orange : .green
+    }
+
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: message.isTypingMode ? "keyboard" : "shield.fill")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(message.isTypingMode ? Color.orange : Color.green)
+            ShieldKeyboardBadgeView(
+                state: message.isTypingMode ? .typingInGame : .gamingActive,
+                accentColor: accentColor,
+                size: 30
+            )
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(message.title)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .font(.system(size: 13.5, weight: .semibold))
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
                 if !message.subtitle.isEmpty {
                     Text(message.subtitle)
                         .font(.system(size: 11, weight: .regular))
-                        .foregroundStyle(.white.opacity(0.78))
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
             }
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 10)
-        .background(
-            Capsule(style: .continuous)
-                .fill(Color.black.opacity(0.82))
-                .overlay(
-                    Capsule(style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
-                )
-        )
+        .padding(.horizontal, 16)
+        .padding(.vertical, 9)
         .fixedSize()
     }
 }
